@@ -233,6 +233,21 @@ export class Turn {
     return this.used.length >= this.needed;
   }
 
+  /** Kopie mit gleichem Stand (zum Ausprobieren von Zugketten) */
+  clone(): Turn {
+    const t = Object.create(Turn.prototype) as Turn;
+    Object.assign(t, this);
+    t.pos = clone(this.pos);
+    t.used = this.used.slice();
+    t.rest = this.rest.slice();
+    return t;
+  }
+
+  /** Würfel, die noch nicht benutzt sind */
+  get remaining() {
+    return this.rest.slice();
+  }
+
   /** erlaubte nächste Einzelzüge */
   options(): Move[] {
     if (this.done) return [];

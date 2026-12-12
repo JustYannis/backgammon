@@ -1,0 +1,31 @@
+name = "backgammon-lodge"
+main = "src/worker.ts"
+compatibility_date = "2026-11-01"
+workers_dev = true
+preview_urls = false
+
+# keine kostenpflichtigen Zusatzdienste
+[observability]
+enabled = false
+
+[vars]
+# Spiel-ID aus dem CrazyGames Developer Portal; leer = Nachweise anderer Spiele werden nicht abgewiesen
+CG_GAME_ID = ""
+
+[[d1_databases]]
+binding = "DB"
+database_name = "backgammon-lodge"
+database_id = "00000000-0000-0000-0000-000000000000"
+
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "Room"
+
+[[durable_objects.bindings]]
+name = "LOBBY"
+class_name = "Lobby"
+
+# SQLite-Durable-Objects: im kostenlosen Tarif enthalten
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room", "Lobby"]

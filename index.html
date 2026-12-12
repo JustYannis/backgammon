@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#141b2d" />
+  <meta name="description" content="Backgammon Lodge: cozy low-poly 3D backgammon. Play online with ranked matchmaking, challenge eight lodge characters, or play a friend on one device." />
+  <meta name="claude:search" content="Backgammon Lodge, 3D backgammon web game, online multiplayer, rating leaderboard, vs computer ladder, local two player" />
+  <title>Backgammon Lodge</title>
+  <!--crazygames-sdk-->
+</head>
+<body>
+  <div id="app"></div>
+
+  <!-- Ladebild -->
+  <div id="boot"><div class="boot-dice"><i></i><i></i></div><p>Lighting the fire…</p></div>
+
+  <!-- Hauptmenü -->
+  <section id="menu" class="screen hidden" aria-label="Main menu">
+    <div class="brand">
+      <div class="logo" aria-hidden="true"><span class="l1">Backgammon</span><span class="l2"><i></i>Lodge<i></i></span></div>
+      <h1 class="sr-only">Backgammon Lodge</h1>
+      <p class="tag">Dice, checkers and a crackling fire.</p>
+    </div>
+    <div class="menu-btns">
+      <button id="bOnline" class="btn primary big"><span class="b-ico" data-ico="globe"></span><span class="b-txt"><b>Play online</b><small id="mRating">Ranked · 1200</small></span></button>
+      <button id="bAi" class="btn big"><span class="b-ico" data-ico="ladder"></span><span class="b-txt"><b>Vs computer</b><small id="mLadder">Pip · 1 of 8</small></span></button>
+      <div class="menu-pair">
+        <button id="bLocal" class="btn"><span class="b-ico" data-ico="duo"></span><span class="b-txt"><b>2 players</b><small>One device</small></span></button>
+        <button id="bFriend" class="btn"><span class="b-ico" data-ico="link"></span><span class="b-txt"><b>Friend</b><small>Invite link</small></span></button>
+      </div>
+    </div>
+    <nav class="menu-row">
+      <button id="bShop" class="chip"><span data-ico="bag"></span>Shop</button>
+      <button id="bBoard" class="chip"><span data-ico="trophy"></span>Rankings</button>
+      <button id="bHow" class="chip"><span data-ico="book"></span>How to play</button>
+    </nav>
+    <span class="version">v1.0</span>
+  </section>
+
+  <!-- immer sichtbar: Münzen, Ton -->
+  <div id="topbar" class="hidden">
+    <div class="coins" id="coinPill"><span class="coin-ico"></span><b id="coins">0</b></div>
+    <button class="rbtn" id="soundBtn" aria-label="Sound on or off"></button>
+  </div>
+
+  <!-- im Spiel -->
+  <div id="hud" class="hidden">
+    <div class="pcard opp" id="cardOpp">
+      <div class="av"><img alt="" id="avOpp"><svg class="timer" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" pathLength="100"/></svg></div>
+      <div class="pinfo"><b class="pname" id="nameOpp">Pip</b><span class="psub" id="subOpp">The Rookie</span><span class="pstats"><span id="pipsOpp">167</span> pips · <span id="offOpp">0</span>/15 off</span></div>
+      <div class="bubble" id="bubbleOpp"></div>
+    </div>
+    <div class="pcard me" id="cardMe">
+      <div class="av"><img alt="" id="avMe"><svg class="timer" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" pathLength="100"/></svg></div>
+      <div class="pinfo"><b class="pname" id="nameMe">You</b><span class="psub" id="subMe"></span><span class="pstats"><span id="pipsMe">167</span> pips · <span id="offMe">0</span>/15 off</span></div>
+      <div class="bubble" id="bubbleMe"></div>
+    </div>
+    <div class="actions">
+      <button id="undoBtn" class="rbtn big hidden" aria-label="Undo move"><span data-ico="undo"></span></button>
+      <button id="rollBtn" class="roll hidden"><span class="rdice"><i></i><i></i></span><b>Roll</b></button>
+      <button id="doneBtn" class="roll done hidden"><svg class="ring" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" pathLength="100"/></svg><b>Done</b></button>
+      <span id="movesLeft" class="moves-left"></span>
+    </div>
+    <div class="hud-tr">
+      <button class="rbtn" id="emoteBtn" aria-label="Quick chat"><span data-ico="chat"></span></button>
+      <button class="rbtn" id="pauseBtn" aria-label="Menu"><span data-ico="menu"></span></button>
+    </div>
+    <div class="emotes hidden" id="emotes"></div>
+    <div id="toast" class="toast"></div>
+    <div id="coach" class="coach"></div>
+  </div>
+
+  <!-- Fenster (Leiter, Shop, Ergebnis ...) -->
+  <div id="modal" class="hidden"><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+  <div id="fx"></div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

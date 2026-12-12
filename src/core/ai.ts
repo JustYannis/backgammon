@@ -87,7 +87,7 @@ export function evaluate(p: Pos, s: Side, st: Style = LEVELS[7]): number {
   const myOff = borneOff(p, s);
   if (myOff === 15) return 1000;
   const pipMe = pips(p, s);
-  const pipOp = pips(p, s ^ 1 as Side);
+  const pipOp = pips(p, (s ^ 1) as Side);
   let v = 0;
 
   if (!contact(p)) {
