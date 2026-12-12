@@ -1,0 +1,8 @@
+node_modules/
+dist/
+dist-crazygames/
+release/
+.DS_Store
+.env
+.wrangler/
+.dev.vars
