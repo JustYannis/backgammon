@@ -9,7 +9,7 @@ Cozy 3D backgammon by the fire: play ranked online matches, beat eight lodge cha
 ## Description
 Pull up a chair by the fireplace. Snow is falling outside, the dice are warm, and somebody at the lodge always wants a game.
 
-Backgammon Lodge is classic backgammon in a cozy low-poly cabin. Roll the dice, move your checkers home and bear them off before your opponent does. Tap a glowing checker or drag it to a highlighted point. Only legal moves are shown, so new players learn the rules while they play.
+Backgammon Lodge is classic backgammon in a cozy low-poly cabin. Roll the dice, move your checkers home and bear them off before your opponent does. Tap a glowing checker or drag it to a highlighted point. Only legal moves are shown, and a one-minute tutorial teaches the basics on your first visit, so new players are ready in no time.
 
 Play online against real people. Quick Match finds an opponent near your rating, and every win moves you up the rankings. If nobody is around, a lodge bot (clearly marked) sits down after a few seconds, so you never wait long. Want to play a friend instead? Open a private table and share the link or the five-letter code.
 
@@ -19,6 +19,7 @@ Spend your coins in the Lodge Shop on new boards, checkers and dice, from Birch 
 
 Features:
 - Real backgammon rules, including hitting, the bar, gammons and backgammons
+- Quick 5-step tutorial for new players (skip it any time)
 - Online multiplayer with Quick Match and a rating that goes up and down with every game
 - Private tables: invite a friend with a link or a code
 - Rankings: top rating and most wins this week
