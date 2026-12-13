@@ -122,6 +122,17 @@ export class Game {
     platform.onMuteChange = () => audio.setDuck(platform.adPlaying || platform.muted ? 0 : 1);
     // CrazyGames kann das Spiel schon stumm starten: Einstellung gleich übernehmen
     platform.onMuteChange();
+    platform.onChatChange = () => {
+      $('emotes').classList.add('hidden');
+      $('emoteBtn').classList.toggle('hidden', this.mode !== 'online' || platform.chatOff);
+    };
+    // Freund tritt über die CrazyGames-Leiste bei, während das Spiel schon läuft
+    platform.onJoinRoom((p) => {
+      const code = (p.room || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (code.length < 4 || this.room === 'p-' + code) return;
+      this.enterMenu();
+      this.joinFriend(code);
+    });
     document.addEventListener('visibilitychange', () => audio.setHidden(document.hidden));
     requestAnimationFrame(() => this.frame());
   }
@@ -627,7 +638,7 @@ export class Game {
     $('topbar').classList.add('hidden');
     document.body.classList.remove('show-coins');
     $('emotes').classList.add('hidden');
-    $('emoteBtn').classList.toggle('hidden', this.mode !== 'online');
+    $('emoteBtn').classList.toggle('hidden', this.mode !== 'online' || platform.chatOff);
     document.body.classList.add('ingame');
     this.stage.setView('game');
     this.setTimer(null, 0);
@@ -921,6 +932,7 @@ export class Game {
     }
     this.room = null;
     platform.hideInviteButton();
+    platform.leftRoom();
   }
 
   async playOnline() {
@@ -933,6 +945,7 @@ export class Game {
       if (m.t === 'match') {
         this.queue = null;
         q.close();
+        platform.updateRoom({ roomId: String(m.room), isJoinable: false });
         this.joinRoom(String(m.room), 'public');
       } else if (m.t === 'wait') screens.searchInfo(Number(m.n) || 0);
     };
@@ -971,6 +984,8 @@ export class Game {
     }
     screens.friendWaiting(this, code);
     platform.showInviteButton({ room: code });
+    // sofort beitretbar: Freunde können über CrazyGames dazukommen
+    platform.updateRoom({ roomId: 'p-' + code, isJoinable: true, inviteParams: { room: code } });
     this.joinRoom('p-' + code, 'private');
   }
 
@@ -979,6 +994,7 @@ export class Game {
     if (c.length < 4) return;
     this.leaveOnline();
     screens.connecting(this);
+    platform.updateRoom({ roomId: 'p-' + c, isJoinable: false });
     this.joinRoom('p-' + c, 'private');
   }
 
@@ -1016,6 +1032,7 @@ export class Game {
         return this.joinRoom(room, kind, retry + 1);
       }
       this.sock = null;
+      platform.leftRoom();
       screens.netError(this, "Couldn't join the table.");
     }
   }
@@ -1054,6 +1071,7 @@ export class Game {
     this.reconnecting = false;
     if (this.room === room) {
       this.sock = null;
+      platform.leftRoom();
       screens.netError(this, 'Connection to the table was lost.');
     }
   }
@@ -1124,7 +1142,7 @@ export class Game {
       case 'over':
         return this.netOver(m);
       case 'emote':
-        if (this.ls(m.side) === 1) {
+        if (this.ls(m.side) === 1 && !platform.chatOff) {
           bubble('bubbleOpp', EMOTES[m.id] ?? '…');
           audio.pop();
         }
@@ -1143,6 +1161,7 @@ export class Game {
         if (this.roomKind === 'private') toast('Friend joined!', 1500);
         return;
       case 'err':
+        if (m.code === 'full' || m.code === 'gone') platform.leftRoom();
         if (m.code === 'full') screens.netError(this, 'That table is full.');
         else if (m.code === 'gone') screens.netError(this, 'That room does not exist anymore.');
         else toast(String(m.msg || 'Server error'), 2000);
@@ -1156,6 +1175,7 @@ export class Game {
       // privater Raum: auf den Freund warten
       if (Array.isArray(m.seats)) this.applyServerSeats(m);
       if (m.code && !sheetOpen()) screens.friendWaiting(this, m.code);
+      if (m.code && this.room) platform.updateRoom({ roomId: this.room, isJoinable: true, inviteParams: { room: String(m.code) } });
       return;
     }
     // Wiederaufnahme mitten im Spiel
@@ -1196,6 +1216,8 @@ export class Game {
     this.mySeat = (m.you & 1) as Side;
     closeSheet();
     platform.hideInviteButton();
+    // Tisch ist voll: niemand kann mehr dazukommen
+    if (this.room) platform.updateRoom({ roomId: this.room, isJoinable: false });
     this.mode = 'online';
     this.char = null;
     this.onlineOver = false;

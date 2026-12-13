@@ -37,6 +37,13 @@ class Platform {
   private allow = { rewarded: false, midgame: false };
   /** Nach einem Fehlschlag eine Weile keinen Video-Knopf anbieten. */
   private rewardedPauseUntil = 0;
+  /** Plattform verlangt: kein Chat (Einstellung disableChat). Betrifft die Schnell-Emotes. */
+  chatOff = false;
+  onChatChange: (() => void) | null = null;
+  private roomNext: { roomId: string; isJoinable: boolean; inviteParams?: Record<string, string> } | null = null;
+  private roomT = 0;
+  private roomLast = -1e9;
+  private roomShared = false;
 
   /** Gibt es gerade Belohnungs-Videos? Nur dann darf ein Knopf wie "Double it" erscheinen. */
   get canReward() {
@@ -63,6 +70,7 @@ class Platform {
       this.env = env;
       this.sdk = SDK;
       this.muted = !!SDK.game?.settings?.muteAudio;
+      this.chatOff = !!SDK.game?.settings?.disableChat;
       let info: unknown = null;
       try {
         info = SDK.ad?.initInfo ?? null;
@@ -78,9 +86,13 @@ class Platform {
           })
           .catch(() => {});
       }
-      SDK.game?.addSettingsChangeListener?.((s: { muteAudio?: boolean }) => {
+      SDK.game?.addSettingsChangeListener?.((s: { muteAudio?: boolean; disableChat?: boolean }) => {
         this.muted = !!s.muteAudio;
         this.onMuteChange?.();
+        if (typeof s.disableChat === 'boolean' && s.disableChat !== this.chatOff) {
+          this.chatOff = s.disableChat;
+          this.onChatChange?.();
+        }
       });
     } catch (e) {
       console.warn('CrazyGames SDK not available', e);
@@ -242,6 +254,52 @@ class Platform {
     } catch {
       return null;
     }
+  }
+
+  /**
+   * Raum an CrazyGames melden, damit Freunde über die CrazyGames-Leiste beitreten oder eingeladen werden können.
+   * Das SDK wirft bei mehr als einem Aufruf je 250 ms: darum höchstens alle 300 ms, der letzte Stand gewinnt.
+   */
+  updateRoom(r: { roomId: string; isJoinable: boolean; inviteParams?: Record<string, string> }) {
+    if (!this.sdk?.game?.updateRoom) return;
+    this.roomNext = r;
+    const due = this.roomLast + 300 - performance.now();
+    if (due > 0) {
+      if (!this.roomT) this.roomT = window.setTimeout(() => this.flushRoom(), due);
+      return;
+    }
+    this.flushRoom();
+  }
+
+  private flushRoom() {
+    this.roomT = 0;
+    const r = this.roomNext;
+    if (!r) return;
+    this.roomNext = null;
+    this.roomLast = performance.now();
+    this.roomShared = true;
+    this.call(() => this.sdk.game.updateRoom(r.isJoinable && r.inviteParams ? r : { roomId: r.roomId, isJoinable: false }));
+  }
+
+  /** Spieler hat den Raum verlassen (Menü, Fehler, anderer Raum). */
+  leftRoom() {
+    if (this.roomT) clearTimeout(this.roomT);
+    this.roomT = 0;
+    this.roomNext = null;
+    if (!this.roomShared || !this.sdk?.game?.leftRoom) return;
+    this.roomShared = false;
+    this.call(() => this.sdk.game.leftRoom());
+  }
+
+  /** Freund tritt über CrazyGames (Einladung, Freunde-Leiste) bei, während das Spiel schon läuft. */
+  onJoinRoom(fn: (params: Record<string, string>) => void) {
+    this.call(() =>
+      this.sdk.game.addJoinRoomListener?.((p: unknown) => {
+        const out: Record<string, string> = {};
+        if (p && typeof p === 'object') for (const [k, v] of Object.entries(p)) if (v != null) out[k] = String(v);
+        fn(out);
+      }),
+    );
   }
 
   /** Spiel wurde über "Mit Freunden spielen" gestartet: sofort einen privaten Raum öffnen */
