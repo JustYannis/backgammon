@@ -38,8 +38,10 @@ CREATE TABLE IF NOT EXISTS hourly (
   h INTEGER PRIMARY KEY,
   games INTEGER NOT NULL DEFAULT 0,      -- Partien Mensch gegen Mensch
   bot_games INTEGER NOT NULL DEFAULT 0,  -- Partien gegen Lodge-Bots
-  newp INTEGER NOT NULL DEFAULT 0        -- neue Online-Spieler
+  newp INTEGER NOT NULL DEFAULT 0,       -- neue Online-Spieler
+  opens INTEGER NOT NULL DEFAULT 0       -- Geräte, die das Spiel zum ersten Mal öffnen
 );
+-- ältere Datenbank: ALTER TABLE hourly ADD COLUMN opens INTEGER NOT NULL DEFAULT 0;
 
 -- Trichter: wie viele Geräte erreichen welchen Schritt (je Tag, UTC)
 CREATE TABLE IF NOT EXISTS funnel (

@@ -100,7 +100,11 @@ async function event(req: Request, env: Env) {
   const ev = typeof body.ev === 'string' ? body.ev : '';
   if (!EVENTS.has(ev)) return json({ error: 'ev' }, 422);
   if (await ipLimit(env, req, 'ev', 60)) return json({ error: 'slow down' }, 429);
-  await env.DB.prepare('INSERT INTO funnel (day, ev, n) VALUES (?1, ?2, 1) ON CONFLICT(day, ev) DO UPDATE SET n = n + 1').bind(dayKey(Date.now()), ev).run();
+  const now = Date.now();
+  const stmts = [env.DB.prepare('INSERT INTO funnel (day, ev, n) VALUES (?1, ?2, 1) ON CONFLICT(day, ev) DO UPDATE SET n = n + 1').bind(dayKey(now), ev)];
+  // neue Geräte auch je Stunde (für "heute gegen gestern" auf der Statistik-Seite)
+  if (ev === 'open') stmts.push(env.DB.prepare('INSERT INTO hourly (h, opens) VALUES (?1, 1) ON CONFLICT(h) DO UPDATE SET opens = opens + 1').bind(Math.floor(now / HOUR_MS)));
+  await env.DB.batch(stmts);
   return json({ ok: true });
 }
 
@@ -121,7 +125,7 @@ async function stats(req: Request, env: Env) {
       `SELECT COALESCE(SUM(last_ts > ?1), 0) AS h1, COALESCE(SUM(last_ts > ?2), 0) AS h24, COALESCE(SUM(last_ts > ?3), 0) AS d7,
               COALESCE(SUM(first_ts > ?2), 0) AS new24, COALESCE(SUM(first_ts > ?3), 0) AS new7 FROM players`,
     ).bind(now - HOUR_MS, now - 24 * HOUR_MS, now - 168 * HOUR_MS),
-    env.DB.prepare('SELECT h, games, bot_games, newp FROM hourly WHERE h > ?1 ORDER BY h').bind(hour - 24 * 31),
+    env.DB.prepare('SELECT h, games, bot_games, newp, opens FROM hourly WHERE h > ?1 ORDER BY h').bind(hour - 24 * 31),
     env.DB.prepare(`SELECT name, rating AS score, games, wins, last_ts, first_ts, pid LIKE 'cg:%' AS cg FROM players WHERE games > 0 ORDER BY rating DESC LIMIT 10`),
     env.DB.prepare(`SELECT name, rating AS score, games, wins, last_ts, first_ts, pid LIKE 'cg:%' AS cg FROM players ORDER BY last_ts DESC LIMIT 25`),
     env.DB.prepare(`SELECT kind, COUNT(*) AS n, AVG(turns) AS turns, SUM(reason = 'normal') AS normal, SUM(reason = 'resign') AS resign, SUM(reason = 'timeout') AS timeout, SUM(reason = 'left') AS left_, SUM(value > 1) AS gammons FROM games WHERE ts > ?1 GROUP BY kind`).bind(now - 7 * 24 * HOUR_MS),
