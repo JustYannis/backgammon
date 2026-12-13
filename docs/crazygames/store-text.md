@@ -26,6 +26,7 @@ Features:
 - 2 players on one device
 - Tap or drag to move, undo before you finish your turn
 - Lodge Shop with 5 boards, 5 checker sets and 4 dice styles
+- Relaxing fireplace music and a crackling fire (sound can be turned off)
 - Quick chat in online games, rematch with one click
 - Daily bonus and a small daily goal
 - Works on desktop, tablet and phone, in landscape and portrait
