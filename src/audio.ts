@@ -1,4 +1,9 @@
 // Alle Geräusche live mit WebAudio erzeugt: Würfel, Klacken der Steine, Kaminfeuer, kleine Melodien.
+// Dazu Hintergrundmusik am Kamin (mp3, Endlosschleife), die über dieselbe Hauptlautstärke läuft.
+import musicUrl from './assets/fireplace-music.mp3';
+
+/** Lautstärke der Musik im Verhältnis zu den Geräuschen */
+const MUSIC_VOL = 0.3;
 
 export class Audio {
   ctx: AudioContext | null = null;
@@ -9,10 +14,14 @@ export class Audio {
   private hidden = false;
   private crackleT = 0;
   private duck = 1;
+  private music: HTMLAudioElement | null = null;
+  /** true: Musik hängt am WebAudio-Graphen (Hauptlautstärke gilt), sonst eigene Lautstärke */
+  private musicRouted = false;
 
   unlock() {
     if (this.ctx) {
       if (this.ctx.state === 'suspended') this.ctx.resume();
+      this.syncMusic();
       return;
     }
     const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -23,6 +32,7 @@ export class Audio {
     this.master.gain.value = this.level();
     const comp = ctx.createDynamicsCompressor();
     this.master.connect(comp).connect(ctx.destination);
+    this.startMusic();
     this.noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -45,6 +55,36 @@ export class Audio {
 
   private sync() {
     if (this.ctx) this.master.gain.setTargetAtTime(this.level(), this.ctx.currentTime, 0.05);
+    this.syncMusic();
+  }
+
+  /** Musik erst nach dem ersten Tippen laden und starten (Browser erlauben Ton erst dann; das Spiel lädt so nicht langsamer) */
+  private startMusic() {
+    if (!this.ctx || this.music) return;
+    const el = document.createElement('audio');
+    el.src = musicUrl;
+    el.loop = true;
+    el.preload = 'auto';
+    this.music = el;
+    try {
+      const g = this.ctx.createGain();
+      g.gain.value = MUSIC_VOL;
+      this.ctx.createMediaElementSource(el).connect(g).connect(this.master);
+      this.musicRouted = true;
+    } catch {
+      el.volume = MUSIC_VOL * 0.75;
+    }
+    this.syncMusic();
+  }
+
+  /** stumm, Werbung oder Tab im Hintergrund: Musik anhalten (spart Akku), sonst weiterspielen */
+  private syncMusic() {
+    const el = this.music;
+    if (!el) return;
+    const on = this.level() > 0;
+    if (!this.musicRouted) el.muted = !on;
+    if (on && el.paused) el.play().catch(() => {});
+    else if (!on && !el.paused) el.pause();
   }
 
   setMuted(m: boolean) {
