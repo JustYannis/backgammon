@@ -15,7 +15,7 @@ CG_GAME_ID = ""
 [[d1_databases]]
 binding = "DB"
 database_name = "backgammon-lodge"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "e05c0f5b-3628-4e2a-bb3e-0a8093a0c20f"
 
 [[durable_objects.bindings]]
 name = "ROOM"

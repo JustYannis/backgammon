@@ -32,14 +32,16 @@ export class Stage {
   /** Platz für Bedienelemente (Anteil der Höhe oben/unten) */
   reserve = { top: 0.1, bottom: 0.12, side: 0.02 };
   onResize: (() => void) | null = null;
+  /** Deko auf dem Tisch (Tasse, Laterne, Zapfen): nur im Menü, im Spiel ragt sie sonst in die Bildecken */
+  private tableProps: THREE.Object3D[] = [];
 
   constructor(host: HTMLElement) {
     const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     r.shadowMap.enabled = true;
-    r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.shadowMap.type = THREE.PCFShadowMap;
     r.toneMapping = THREE.ACESFilmicToneMapping;
-    r.toneMappingExposure = 1.05;
+    r.toneMappingExposure = 1.12;
     r.outputColorSpace = THREE.SRGBColorSpace;
     host.appendChild(r.domElement);
     this.renderer = r;
@@ -54,7 +56,7 @@ export class Stage {
   }
 
   private lights() {
-    const hemi = new THREE.HemisphereLight(0x9fb4e0, 0x3a2418, 0.75);
+    const hemi = new THREE.HemisphereLight(0xffe6c8, 0x4a2a16, 0.95);
     this.scene.add(hemi);
     const lamp = new THREE.DirectionalLight(0xffe0b8, 2.1);
     lamp.position.set(6, 30, 14);
@@ -299,6 +301,7 @@ export class Stage {
     mug.add(handle);
     mug.position.set(-11.2, TABLE_Y + 0.9, -6.5);
     s.add(mug);
+    this.tableProps.push(mug);
     const lantern = new THREE.Group();
     const metal = new THREE.MeshStandardMaterial({ color: 0x2b2b2b, metalness: 0.6, roughness: 0.4 });
     const lb = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.3, 1.8), metal);
@@ -317,6 +320,7 @@ export class Stage {
     }
     lantern.position.set(11.6, TABLE_Y + 0.15, -6.8);
     s.add(lantern);
+    this.tableProps.push(lantern);
     const coneMat = new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 1, flatShading: true });
     for (const [x, z, a] of [[-11.5, 6.8, 0.5], [-12.6, 5.9, 2.1], [12.2, 6.5, 1.2]]) {
       const c = new THREE.Mesh(new THREE.ConeGeometry(0.6, 1.5, 6), coneMat);
@@ -324,6 +328,7 @@ export class Stage {
       c.position.set(x, TABLE_Y + 0.6, z);
       c.castShadow = true;
       s.add(c);
+      this.tableProps.push(c);
     }
   }
 
@@ -397,6 +402,7 @@ export class Stage {
 
   setView(v: View, instant = false) {
     this.view = v;
+    if (v === 'menu' || instant) this.tableProps.forEach((o) => (o.visible = v === 'menu'));
     this.camFrom = { p: this.camera.position.clone(), q: this.camera.quaternion.clone(), fov: this.camera.fov };
     this.camTo = this.goal(v);
     this.camT = instant ? 1 : 0;
@@ -424,6 +430,7 @@ export class Stage {
       this.camera.quaternion.slerpQuaternions(this.camFrom.q, this.camTo.q, e);
       this.camera.fov = this.camFrom.fov + (this.camTo.fov - this.camFrom.fov) * e;
       this.camera.updateProjectionMatrix();
+      if (this.camT >= 1) this.tableProps.forEach((o) => (o.visible = this.view === 'menu'));
     }
     // Feuer
     const t = this.time;

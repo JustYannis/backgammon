@@ -130,7 +130,7 @@ export function rankings(g: Game) {
     if (!d) return render('<ol class="lb"><li class="empty">Rankings are offline right now.</li></ol>');
     const rows = d.top.map((r, i) => `<li class="${d.me && d.me.rank === i + 1 ? 'me' : ''}"><span class="rk">${i + 1}</span><span class="nm">${esc(r.name)}</span><span class="sc">${r.score}</span></li>`).join('');
     const mine = d.me ? `<p class="mine">You: #${d.me.rank} · ${d.me.score} ${tab === 'rating' ? 'rating' : 'wins'}</p>` : `<p class="mine">Play an online game to get ranked.</p>`;
-    render(`<ol class="lb">${rows || '<li class="empty">No games yet this week. Be the first!</li>'}</ol>${mine}`);
+    render(`<ol class="lb">${rows || `<li class="empty">${tab === 'week' ? 'No wins yet this week. Be the first!' : 'No ranked games yet. Be the first!'}</li>`}</ol>${mine}`);
   };
   load();
 }
@@ -175,15 +175,18 @@ export function pause(g: Game) {
 // ------------------------------------------------------------------ Ergebnis
 export function result(g: Game, r: ResultInfo) {
   const winnerSeat = g.seats[r.winner];
-  const label = r.value === 3 ? 'Backgammon!' : r.value === 2 ? 'Gammon!' : r.win ? 'You win!' : `${esc(winnerSeat.name)} wins`;
+  // immer zuerst klar sagen, wer gewonnen hat; Gammon/Backgammon als Zusatz-Schild
+  const kind = r.value === 3 ? 'Backgammon' : r.value === 2 ? 'Gammon' : '';
+  const badge = kind ? `<span class="verdict">${kind} · counts ${r.value}×</span>` : '';
   let head = '';
-  if (g.mode === 'local') head = `<p class="big win">${esc(winnerSeat.name)} wins${r.value > 1 ? ` a ${r.value === 3 ? 'backgammon' : 'gammon'}` : ''}!</p>`;
-  else head = `<p class="big ${r.win ? 'win' : ''}">${r.win ? label : r.value > 1 ? `${label}` : label}</p>`;
+  if (g.mode === 'local') head = `<p class="big win">${esc(winnerSeat.name)} wins!</p>${badge}`;
+  else head = `<p class="big ${r.win ? 'win' : 'lose'}">${r.win ? 'You win!' : 'You lose'}</p>${badge}`;
   const face = g.mode === 'ai' && g.char ? `<img class="face" src="${g.avatars[g.char.animal]}" alt="" style="background:${g.char.bg}">` : `<img class="face" src="${g.avatars[winnerSeat.avatar] || g.avatars.guest}" alt="" style="background:${winnerSeat.bg}">`;
-  const why = r.reason === 'resign' ? (r.win ? 'Your opponent resigned.' : 'You resigned.') : r.reason === 'timeout' ? (r.win ? 'Your opponent ran out of time.' : 'You ran out of time.') : r.reason === 'left' ? 'Your opponent left the table.' : !r.win && r.value > 1 ? `${r.value === 3 ? 'Backgammon' : 'Gammon'}: counts ${r.value}x.` : '';
+  const why = r.reason === 'resign' ? (r.win ? 'Your opponent resigned.' : 'You resigned.') : r.reason === 'timeout' ? (r.win ? 'Your opponent ran out of time.' : 'You ran out of time.') : r.reason === 'left' ? 'Your opponent left the table.' : !r.win && g.mode !== 'local' ? `${esc(winnerSeat.name)} wins this one.` : '';
   const stars = r.stars ? `<div class="stars">${starsHtml(r.stars)}</div>` : '';
   const coins = r.coins ? `<div class="reward-line" id="rwLine"><span class="coin-ico"></span>+<span id="rwNum">${r.coins}</span></div>` : '';
-  const rating = typeof r.rating === 'number' ? `<p class="rating-line">Rating ${r.rating} <span class="${(r.ratingDelta ?? 0) >= 0 ? 'up' : 'down'}">${(r.ratingDelta ?? 0) >= 0 ? '+' : ''}${r.ratingDelta}</span></p>` : '';
+  const friendly = g.mode === 'online' && (g.room || '').startsWith('p-');
+  const rating = friendly ? `<p class="rating-line">Friendly table · not rated</p>` : typeof r.rating === 'number' ? `<p class="rating-line">Rating ${r.rating} <span class="${(r.ratingDelta ?? 0) >= 0 ? 'up' : 'down'}">${(r.ratingDelta ?? 0) >= 0 ? '+' : ''}${r.ratingDelta}</span></p>` : '';
   const score = g.mode === 'online' && (g.score[0] + g.score[1] > 1) ? `<p class="goal-line">Table score ${g.score[0]} : ${g.score[1]}</p>` : '';
   const goal = r.goalBonus ? `<p class="goal-line">Daily goal done: ${TODAY_GOAL} games today, +${r.goalBonus} coins!</p>` : g.mode !== 'local' && g.save.todayGames < TODAY_GOAL ? `<p class="goal-line">Today ${g.save.todayGames}/${TODAY_GOAL} games · bonus at ${TODAY_GOAL}</p>` : '';
   const canDouble = r.coins >= 20 && platform.canReward;
@@ -195,6 +198,8 @@ export function result(g: Game, r: ResultInfo) {
       : `<button class="btn primary center" id="rAgain"><b>${r.win ? 'Play again' : 'Try again'}</b></button>`;
   } else if (g.mode === 'local') btns = `<button class="btn primary center" id="rAgain"><b>Rematch</b></button>`;
   else btns = `<button class="btn primary center" id="rAgain"><b>Rematch</b><small id="rmState">Same opponent</small></button><button class="btn center" id="rNew"><b>New opponent</b></button>`;
+  $('topbar').classList.remove('hidden');
+  document.body.classList.add('show-coins');
   const sh = openSheet(`<div class="result">${face}${head}${stars}<p class="sub">${why}</p>${coins}${rating}${score}${goal}
     ${canDouble ? `<div class="row"><button class="btn center small" id="rDouble"><b>Watch an ad: double coins</b></button></div>` : ''}
     <div class="row">${btns}<button class="btn center" id="rMenu"><b>Menu</b></button></div></div>`, { closable: false });

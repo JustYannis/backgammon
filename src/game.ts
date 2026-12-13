@@ -586,7 +586,7 @@ export class Game {
     this.board.clearMarks();
     this.dice.hide();
     this.stage.setView('menu');
-    document.body.classList.remove('ingame');
+    document.body.classList.remove('ingame', 'show-coins');
     $('hud').classList.add('hidden');
     $('menu').classList.remove('hidden');
     $('topbar').classList.remove('hidden');
@@ -623,6 +623,7 @@ export class Game {
     $('menu').classList.add('hidden');
     $('hud').classList.remove('hidden');
     $('topbar').classList.add('hidden');
+    document.body.classList.remove('show-coins');
     $('emotes').classList.add('hidden');
     $('emoteBtn').classList.toggle('hidden', this.mode !== 'online');
     document.body.classList.add('ingame');

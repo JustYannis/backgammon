@@ -14,7 +14,8 @@ async function start() {
   }
   platform.loadingStop();
   game.boot();
-  (window as unknown as { __game: Game }).__game = game;
+  // nur für Tests: im Release-Build ist das Spiel-Objekt nicht von außen erreichbar
+  if (import.meta.env.DEV || import.meta.env.VITE_EXPOSE === '1') (window as unknown as { __game: Game }).__game = game;
 }
 
 start();

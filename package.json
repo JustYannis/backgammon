@@ -11,8 +11,8 @@
     "test": "node --test tests/*.test.ts"
   },
   "dependencies": {
-    "@fontsource/fraunces": "^5.3.2",
-    "@fontsource/nunito": "^5.3.1",
+    "@fontsource/fredoka": "^5.3.1",
+    "@fontsource/lilita-one": "^5.3.1",
     "three": "^0.187.0"
   },
   "devDependencies": {

@@ -4,7 +4,11 @@
 import * as THREE from 'three';
 import { type Pos, type Side, type Move, BAR, OFF } from '../core/rules.ts';
 import type { BoardTheme, CheckerTheme } from './themes.ts';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { woodTexture, feltTexture } from './textures.ts';
+
+/** Tinten-Kontur wie in der UI: dunkle Rückseiten-Hülle, etwas größer als das Teil */
+export const INK = new THREE.MeshBasicMaterial({ color: 0x2a160b, side: THREE.BackSide });
 
 export const HALF_Z = 5.5;
 export const POINT_LEN = 4.55;
@@ -52,10 +56,11 @@ class Checker {
   base = new THREE.Vector3();
   lift = 0;
   liftGoal = 0;
-  constructor(public side: Side, geo: THREE.BufferGeometry, ring: THREE.BufferGeometry, mat: THREE.Material, ringMat: THREE.Material) {
+  constructor(public side: Side, geo: THREE.BufferGeometry, ring: THREE.BufferGeometry, mat: THREE.Material, ringMat: THREE.Material, hull: THREE.BufferGeometry) {
     const body = new THREE.Mesh(geo, mat);
     body.castShadow = true;
     body.receiveShadow = true;
+    this.obj.add(new THREE.Mesh(hull, INK));
     const r = new THREE.Mesh(ring, ringMat);
     r.position.y = H / 2 + 0.002;
     r.rotation.x = -Math.PI / 2;
@@ -75,6 +80,7 @@ export class Board {
   private matA: THREE.MeshStandardMaterial;
   private matB: THREE.MeshStandardMaterial;
   private matBar: THREE.MeshStandardMaterial;
+  private matEdge: THREE.MeshBasicMaterial;
   private chkMat: [THREE.MeshStandardMaterial, THREE.MeshStandardMaterial];
   private ringMat: [THREE.MeshStandardMaterial, THREE.MeshStandardMaterial];
   private checkers: Checker[] = [];
@@ -103,6 +109,7 @@ export class Board {
     this.matTray = new THREE.MeshStandardMaterial({ map: felt, roughness: 0.95 });
     this.matA = new THREE.MeshStandardMaterial({ roughness: 0.8 });
     this.matB = new THREE.MeshStandardMaterial({ roughness: 0.8 });
+    this.matEdge = new THREE.MeshBasicMaterial({ color: 0x1d3a2a });
     this.chkMat = [new THREE.MeshStandardMaterial({ roughness: 0.45, flatShading: true }), new THREE.MeshStandardMaterial({ roughness: 0.45, flatShading: true })];
     this.ringMat = [new THREE.MeshStandardMaterial({ roughness: 0.4 }), new THREE.MeshStandardMaterial({ roughness: 0.4 })];
     this.glowMat = new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.85, depthWrite: false });
@@ -111,19 +118,24 @@ export class Board {
     this.build();
 
     // Steine
-    const geo = new THREE.CylinderGeometry(R, R * 0.97, H, 22, 1);
+    const b = 0.045;
+    const prof = [
+      [0, -H / 2], [R - b, -H / 2], [R, -H / 2 + b], [R, H / 2 - b], [R - b, H / 2], [0, H / 2],
+    ].map(([x, y]) => new THREE.Vector2(x, y));
+    const geo = new THREE.LatheGeometry(prof, 18);
+    const hull = new THREE.CylinderGeometry(R + 0.03, R + 0.03, H + 0.04, 18, 1);
     const ring = new THREE.RingGeometry(R * 0.5, R * 0.72, 22);
     for (let s = 0 as Side; s < 2; s = (s + 1) as Side) {
       for (let i = 0; i < 26; i++) this.stacks[s][i] = [];
       for (let i = 0; i < 15; i++) {
-        const c = new Checker(s, geo, ring, this.chkMat[s], this.ringMat[s]);
+        const c = new Checker(s, geo, ring, this.chkMat[s], this.ringMat[s], hull);
         this.checkers.push(c);
         this.group.add(c.obj);
       }
     }
 
     // Markierungen
-    const ringG = new THREE.TorusGeometry(R + 0.03, 0.045, 6, 28);
+    const ringG = new THREE.TorusGeometry(R + 0.04, 0.06, 6, 28);
     for (let i = 0; i < 15; i++) {
       const m = new THREE.Mesh(ringG, this.glowMat);
       m.rotation.x = -Math.PI / 2;
@@ -159,19 +171,25 @@ export class Board {
     this.trayGlow = [mk(2.85), mk(-2.85)];
   }
 
-  private box(w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material, shadow = true) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  private box(w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material, shadow = true, ink = 0) {
+    const rad = Math.min(0.09, Math.min(w, h, d) * 0.35);
+    const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, rad), mat);
     m.position.set(x, y, z);
     m.castShadow = shadow;
     m.receiveShadow = true;
     this.group.add(m);
+    if (ink > 0) {
+      const o = new THREE.Mesh(new RoundedBoxGeometry(w + ink * 2, h + ink * 2, d + ink * 2, 2, rad + ink), INK);
+      o.position.copy(m.position);
+      this.group.add(o);
+    }
     return m;
   }
 
   private build() {
     const D = BOARD_D;
     // Unterbau
-    this.box(BOARD_W, 0.36, D, (X0 + X1) / 2, -0.18, 0, this.matFrameDark);
+    this.box(BOARD_W, 0.36, D, (X0 + X1) / 2, -0.18, 0, this.matFrameDark, true, 0.05);
     // Filz links/rechts und Ablage
     const feltG = new THREE.PlaneGeometry(6, HALF_Z * 2);
     for (const x of [-3.5, 3.5]) {
@@ -189,14 +207,14 @@ export class Board {
 
     // Rahmen
     const rh = 0.42;
-    this.box(BOARD_W, rh, 0.45, (X0 + X1) / 2, rh / 2, -(HALF_Z + 0.225), this.matFrame);
-    this.box(BOARD_W, rh, 0.45, (X0 + X1) / 2, rh / 2, HALF_Z + 0.225, this.matFrame);
-    this.box(0.45, rh, HALF_Z * 2, X0 + 0.225, rh / 2, 0, this.matFrame);
-    this.box(0.45, rh, HALF_Z * 2, X1 - 0.225, rh / 2, 0, this.matFrame);
+    this.box(BOARD_W, rh, 0.45, (X0 + X1) / 2, rh / 2, -(HALF_Z + 0.225), this.matFrame, true, 0.035);
+    this.box(BOARD_W, rh, 0.45, (X0 + X1) / 2, rh / 2, HALF_Z + 0.225, this.matFrame, true, 0.035);
+    this.box(0.45, rh, HALF_Z * 2, X0 + 0.225, rh / 2, 0, this.matFrame, true, 0.035);
+    this.box(0.45, rh, HALF_Z * 2, X1 - 0.225, rh / 2, 0, this.matFrame, true, 0.035);
     this.box(0.3, rh * 0.85, HALF_Z * 2, 6.65, (rh * 0.85) / 2, 0, this.matFrame);
     this.box(1.3, 0.22, 0.24, TRAY_X, 0.11, 0, this.matFrame);
     // Bar mit Scharnieren
-    this.box(1.0, 0.34, HALF_Z * 2, 0, 0.17, 0, this.matBar);
+    this.box(1.0, 0.34, HALF_Z * 2, 0, 0.17, 0, this.matBar, true, 0.03);
     const brass = new THREE.MeshStandardMaterial({ color: 0xd4a64a, metalness: 0.75, roughness: 0.32 });
     for (const z of [-3.6, 3.6]) {
       this.box(0.34, 0.06, 1.1, 0, 0.35, z, brass, false);
@@ -208,17 +226,17 @@ export class Board {
     this.box(0.5, 0.18, 0.08, 0, 0.25, HALF_Z + 0.48, brass, false);
 
     // Zacken
-    const tri = (mat: THREE.Material, odd: number) => {
+    const tri = (mat: THREE.Material, odd: number, grow = 0, y = 0.004) => {
       const pos: number[] = [];
       for (let a = 0; a < 24; a++) {
-        if (a % 2 !== odd) continue;
+        if (odd >= 0 && a % 2 !== odd) continue;
         const x = colX(a);
         const bottom = a <= 11;
         const zb = bottom ? HALF_Z - 0.02 : -HALF_Z + 0.02;
-        const zt = bottom ? HALF_Z - POINT_LEN : -HALF_Z + POINT_LEN;
-        const w = 0.47;
-        if (bottom) pos.push(x - w, 0.004, zb, x + w, 0.004, zb, x, 0.004, zt);
-        else pos.push(x + w, 0.004, zb, x - w, 0.004, zb, x, 0.004, zt);
+        const zt = bottom ? HALF_Z - POINT_LEN - grow * 2.2 : -HALF_Z + POINT_LEN + grow * 2.2;
+        const w = 0.43 + grow;
+        if (bottom) pos.push(x - w, y, zb, x + w, y, zb, x, y, zt);
+        else pos.push(x + w, y, zb, x - w, y, zb, x, y, zt);
       }
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -227,8 +245,9 @@ export class Board {
       m.receiveShadow = true;
       this.group.add(m);
     };
-    tri(this.matA, 0);
-    tri(this.matB, 1);
+    tri(this.matEdge, -1, 0.05, 0.008);
+    tri(this.matA, 0, 0, 0.016);
+    tri(this.matB, 1, 0, 0.016);
   }
 
   applyTheme(bt: BoardTheme, ct: CheckerTheme) {
@@ -239,6 +258,7 @@ export class Board {
     this.matTray.color.setHex(bt.felt).multiplyScalar(0.7);
     this.matA.color.setHex(bt.pointA);
     this.matB.color.setHex(bt.pointB);
+    this.matEdge.color.setHex(bt.felt).multiplyScalar(0.45);
     const set = (i: 0 | 1, c: [number, number]) => {
       this.chkMat[i].color.setHex(c[0]);
       this.ringMat[i].color.setHex(c[1]);
@@ -381,7 +401,7 @@ export class Board {
       const blot = this.stacks[o][23 - loc].length === 1;
       const n = blot ? 0 : this.stacks[s][loc].length;
       const p = this.slot(s, loc, n);
-      m.position.set(p.x, blot ? H + 0.01 : 0.012 + (n >= 5 ? Math.floor(n / 5) * H : 0), p.z);
+      m.position.set(p.x, blot ? H + 0.01 : 0.03 + (n >= 5 ? Math.floor(n / 5) * H : 0), p.z);
       m.visible = true;
     }
   }

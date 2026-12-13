@@ -4,8 +4,11 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Side } from '../core/rules.ts';
 import type { DiceTheme } from './themes.ts';
+import { INK } from './board.ts';
 
 const S = 0.62;
+// Tinten-Kontur (Rückseiten-Hülle, etwas größer als der Würfel)
+const HULL = new RoundedBoxGeometry(S + 0.06, S + 0.06, S + 0.06, 2, 0.13);
 const UPV = new THREE.Vector3(0, 1, 0);
 // Augenzahl -> Seite (lokale Normale)
 const FACE: Record<number, THREE.Vector3> = {
@@ -70,7 +73,7 @@ class Die {
     this.body = new THREE.Mesh(geo, this.mat);
     this.body.castShadow = true;
     this.pips = new THREE.Mesh(pipGeo, this.pipMat);
-    this.obj.add(this.body, this.pips);
+    this.obj.add(this.body, this.pips, new THREE.Mesh(HULL, INK));
     this.obj.visible = false;
   }
 }
