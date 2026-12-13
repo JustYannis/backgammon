@@ -120,6 +120,8 @@ export class Game {
     const animals: Animal[] = ['guest', 'guest2', ...LADDER.map((c) => c.animal)];
     this.avatars = renderAvatars(this.stage.renderer, animals);
     platform.onMuteChange = () => audio.setDuck(platform.adPlaying || platform.muted ? 0 : 1);
+    // CrazyGames kann das Spiel schon stumm starten: Einstellung gleich übernehmen
+    platform.onMuteChange();
     document.addEventListener('visibilitychange', () => audio.setHidden(document.hidden));
     requestAnimationFrame(() => this.frame());
   }
