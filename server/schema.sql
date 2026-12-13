@@ -48,3 +48,13 @@ CREATE TABLE IF NOT EXISTS funnel (
   n INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (day, ev)
 );
+
+-- Warteschlange je Stunde: wie viele bekommen einen echten Gegner, wie viele einen Bot, wie viele brechen ab
+CREATE TABLE IF NOT EXISTS queue (
+  h INTEGER PRIMARY KEY,
+  human INTEGER NOT NULL DEFAULT 0,      -- Spieler, die einen Menschen bekommen haben
+  human_ms INTEGER NOT NULL DEFAULT 0,   -- Summe ihrer Wartezeit
+  bot INTEGER NOT NULL DEFAULT 0,        -- Spieler, die nach der Wartezeit einen Bot bekommen haben
+  gaveup INTEGER NOT NULL DEFAULT 0,     -- vor dem Gegner abgebrochen
+  gaveup_ms INTEGER NOT NULL DEFAULT 0
+);

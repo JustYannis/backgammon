@@ -11,7 +11,18 @@ import { type Env, json, CORS, identify, ipLimit, sha, dayKey, weekKey, randId, 
 export { Room } from './room.ts';
 export { Lobby } from './lobby.ts';
 
-const EVENTS = new Set(['open', 'play', 'tut', 'g1', 'g3', 'g10', 'win1', 'on1', 't5', 't15', 't30', 'back']);
+// Trichter-Schritte (je Gerät einmal):
+//   open/play/tut/g1/g3/g10/win1/t5/t15/t30/back  Grundschritte
+//   q1 erste Online-Suche, on1 erstes Online-Spiel, local Spiel zu zweit an einem Gerät
+//   frn Freundestisch angelegt, frj Freundestisch beigetreten
+//   lad3/lad5/lad8 Gegner 3/5/8 der Leiter erreicht, champ letzten Gegner besiegt
+//   shop1 erster Kauf, ad1 erste Belohnungs-Werbung, daily erster Tagesbonus, streak3 drei Tage in Folge
+//   tuts/tutx/tutd Lern-Runde gestartet/übersprungen/fertig, c_on/c_ai/c_fr/c_menu Wahl danach
+const EVENTS = new Set([
+  'open', 'play', 'tut', 'g1', 'g3', 'g10', 'win1', 'on1', 't5', 't15', 't30', 'back',
+  'q1', 'local', 'frn', 'frj', 'lad3', 'lad5', 'lad8', 'champ', 'shop1', 'ad1', 'daily', 'streak3',
+  'tuts', 'tutx', 'tutd', 'c_on', 'c_ai', 'c_fr', 'c_menu',
+]);
 const CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 async function ws(req: Request, env: Env, url: URL): Promise<Response> {
@@ -103,7 +114,8 @@ async function keyOk(given: string, want: string | undefined) {
 async function stats(req: Request, env: Env) {
   if (!(await keyOk(req.headers.get('x-stats-key') || '', env.STATS_KEY))) return json({ error: 'forbidden' }, 403);
   const now = Date.now(), hour = Math.floor(now / HOUR_MS);
-  const [tot, act, hours, topR, recent, kinds] = await env.DB.batch([
+  const day0 = Math.floor(now / (24 * HOUR_MS)) - 13;
+  const [tot, act, hours, topR, recent, kinds, queue, days, loyal] = await env.DB.batch([
     env.DB.prepare(`SELECT COUNT(*) AS players, COALESCE(SUM(pid LIKE 'cg:%'), 0) AS cg, COALESCE(SUM(games), 0) AS games, COALESCE(MAX(rating), 1200) AS max_rating FROM players`),
     env.DB.prepare(
       `SELECT COALESCE(SUM(last_ts > ?1), 0) AS h1, COALESCE(SUM(last_ts > ?2), 0) AS h24, COALESCE(SUM(last_ts > ?3), 0) AS d7,
@@ -112,10 +124,15 @@ async function stats(req: Request, env: Env) {
     env.DB.prepare('SELECT h, games, bot_games, newp FROM hourly WHERE h > ?1 ORDER BY h').bind(hour - 24 * 31),
     env.DB.prepare(`SELECT name, rating AS score, games, wins, last_ts, first_ts, pid LIKE 'cg:%' AS cg FROM players WHERE games > 0 ORDER BY rating DESC LIMIT 10`),
     env.DB.prepare(`SELECT name, rating AS score, games, wins, last_ts, first_ts, pid LIKE 'cg:%' AS cg FROM players ORDER BY last_ts DESC LIMIT 25`),
-    env.DB.prepare(`SELECT kind, COUNT(*) AS n, AVG(turns) AS turns, SUM(reason = 'normal') AS normal, SUM(reason = 'resign') AS resign, SUM(reason = 'timeout') AS timeout, SUM(reason = 'left') AS left_ FROM games WHERE ts > ?1 GROUP BY kind`).bind(now - 7 * 24 * HOUR_MS),
+    env.DB.prepare(`SELECT kind, COUNT(*) AS n, AVG(turns) AS turns, SUM(reason = 'normal') AS normal, SUM(reason = 'resign') AS resign, SUM(reason = 'timeout') AS timeout, SUM(reason = 'left') AS left_, SUM(value > 1) AS gammons FROM games WHERE ts > ?1 GROUP BY kind`).bind(now - 7 * 24 * HOUR_MS),
+    env.DB.prepare('SELECT h, human, human_ms, bot, gaveup, gaveup_ms FROM queue WHERE h > ?1 ORDER BY h').bind(hour - 24 * 31),
+    // Partien je Tag (UTC) und Art, 14 Tage
+    env.DB.prepare(`SELECT ts / 86400000 AS d, kind, COUNT(*) AS n FROM games WHERE ts >= ?1 GROUP BY d, kind ORDER BY d`).bind(day0 * 24 * HOUR_MS),
+    // wie viele bleiben online dabei
+    env.DB.prepare(`SELECT COALESCE(SUM(games >= 1), 0) AS g1, COALESCE(SUM(games >= 2), 0) AS g2, COALESCE(SUM(games >= 5), 0) AS g5, COALESCE(SUM(games >= 10), 0) AS g10, COALESCE(SUM(games >= 25), 0) AS g25 FROM players`),
   ]);
   const funnel = await env.DB.prepare('SELECT day, ev, n FROM funnel WHERE day >= ?1 ORDER BY day').bind(dayKey(now - 31 * 24 * HOUR_MS)).all();
-  return json({ game: 'backgammon-lodge', now, totals: tot.results[0], active: act.results[0], hours: hours.results, top: topR.results, recent: recent.results, kinds: kinds.results, funnel: funnel.results }, 200, { 'cache-control': 'no-store' });
+  return json({ game: 'backgammon-lodge', now, totals: tot.results[0], active: act.results[0], hours: hours.results, top: topR.results, recent: recent.results, kinds: kinds.results, queue: queue.results, days: days.results, loyal: loyal.results[0], funnel: funnel.results }, 200, { 'cache-control': 'no-store' });
 }
 
 export default {

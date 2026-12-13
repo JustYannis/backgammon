@@ -98,6 +98,7 @@ export function shop(g: Game) {
         }
         g.save.coins -= price;
         g.save.owned.push(k);
+        g.funnel.hit('shop1');
         audio.coin();
       } else audio.click();
       g.save.eq[shopTab] = id;
@@ -217,6 +218,7 @@ export function result(g: Game, r: ResultInfo) {
     const ok = await platform.rewarded();
     audio.setDuck(1);
     if (ok) {
+      g.funnel.hit('ad1');
       const n = sh.querySelector('#rwNum');
       if (n) n.textContent = String(r.coins * 2);
       const rc = dbl.getBoundingClientRect();

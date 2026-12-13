@@ -623,6 +623,8 @@ export class Game {
     setTimeout(() => {
       if (this.mode || sheetOpen()) return;
       screens.daily(this, streak, amount, DAILY, () => {
+        this.funnel.hit('daily');
+        if (streak >= 3) this.funnel.hit('streak3');
         this.save.day = d;
         this.save.streak = streak;
         const r = $('coinPill').getBoundingClientRect();
@@ -662,6 +664,7 @@ export class Game {
     this.leaveOnline();
     this.mode = 'local';
     this.char = null;
+    this.funnel.hit('local');
     this.seats = [
       { name: 'Player 1', avatar: 'guest', bg: '#2f7fd1', sub: 'Bottom' },
       { name: 'Player 2', avatar: 'guest2', bg: '#2f8f5a', sub: 'Top' },
@@ -845,6 +848,11 @@ export class Game {
         if (before === 0) info.coins *= 2;
         this.save.stars[idx] = Math.max(before, value);
         if (idx === this.save.ladder && idx < LADDER.length - 1) this.save.ladder = idx + 1;
+        // Leiter-Fortschritt für die Statistik (Gegner 3, 5, 8 erreicht, letzten besiegt)
+        if (this.save.ladder >= 2) this.funnel.hit('lad3');
+        if (this.save.ladder >= 4) this.funnel.hit('lad5');
+        if (this.save.ladder >= 7) this.funnel.hit('lad8');
+        if (idx === LADDER.length - 1) this.funnel.hit('champ');
         bubble('bubbleOpp', pick(this.char.lines.lose), 3000);
         platform.happytime();
         this.funnel.hit('win1');
@@ -937,6 +945,7 @@ export class Game {
 
   async playOnline() {
     this.leaveOnline();
+    this.funnel.hit('q1');
     screens.searching(this);
     const q = new Socket();
     this.queue = q;
@@ -976,6 +985,7 @@ export class Game {
 
   async createFriendRoom() {
     this.leaveOnline();
+    this.funnel.hit('frn');
     screens.friendWaiting(this, null);
     const code = await createRoom();
     if (!code) {
@@ -993,6 +1003,7 @@ export class Game {
     const c = code.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
     if (c.length < 4) return;
     this.leaveOnline();
+    this.funnel.hit('frj');
     screens.connecting(this);
     platform.updateRoom({ roomId: 'p-' + c, isJoinable: false });
     this.joinRoom('p-' + c, 'private');

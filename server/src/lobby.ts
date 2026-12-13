@@ -1,7 +1,7 @@
 // Warteschlange (ein Durable Object für alle): paart Spieler mit ähnlicher Wertung, das Fenster wird mit
 // der Wartezeit größer. Wer zu lange wartet, bekommt einen klar gekennzeichneten Lodge-Bot.
 import { DurableObject } from 'cloudflare:workers';
-import { type Env, type Who, randId, botFor } from './shared.ts';
+import { type Env, type Who, randId, botFor, HOUR_MS } from './shared.ts';
 
 const BOT_AFTER_MS = 18_000;
 const TICK_MS = 2_000;
@@ -44,9 +44,23 @@ export class Lobby extends DurableObject<Env> {
 
   async webSocketClose(ws: WebSocket) {
     const a = ws.deserializeAttachment() as Att | null;
-    if (a) {
+    if (a && !a.done) {
       a.done = true;
       ws.serializeAttachment(a);
+      // vor dem Gegner abgebrochen
+      await this.log(0, 0, 0, 1, Date.now() - a.since);
+    }
+  }
+
+  /** Warteschlangen-Statistik der laufenden Stunde (Fehler egal: nur Statistik) */
+  private async log(human: number, humanMs: number, bot: number, gaveup: number, gaveupMs: number) {
+    try {
+      await this.env.DB.prepare(
+        `INSERT INTO queue (h, human, human_ms, bot, gaveup, gaveup_ms) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+         ON CONFLICT(h) DO UPDATE SET human = human + ?2, human_ms = human_ms + ?3, bot = bot + ?4, gaveup = gaveup + ?5, gaveup_ms = gaveup_ms + ?6`,
+      ).bind(Math.floor(Date.now() / HOUR_MS), human, Math.round(humanMs), bot, gaveup, Math.round(gaveupMs)).run();
+    } catch (e) {
+      console.error('queue log', e);
     }
   }
 
@@ -113,6 +127,9 @@ export class Lobby extends DurableObject<Env> {
       console.error('room init', e);
       return;
     }
+    const now = Date.now();
+    if (bot) await this.log(0, 0, 1, 0, 0);
+    else await this.log(2, players.reduce((t, p) => t + (now - p.a.since), 0), 0, 0, 0);
     for (const p of players) {
       p.a.done = true;
       p.ws.serializeAttachment(p.a);
