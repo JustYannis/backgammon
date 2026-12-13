@@ -137,7 +137,7 @@ export function rankings(g: Game) {
 }
 
 // ------------------------------------------------------------------ Anleitung
-export function how(_g: Game, onDone?: () => void) {
+export function how(g: Game, onDone?: () => void) {
   const steps = [
     ['Goal', 'Move all 15 of your checkers around the board into your home (the last 6 points), then take them off. First one off wins.'],
     ['Moving', 'Roll two dice. Each die moves one checker that many points. Doubles count twice: four moves.'],
@@ -145,8 +145,54 @@ export function how(_g: Game, onDone?: () => void) {
     ['Hitting', 'Land on a single enemy checker (a blot) to send it to the bar. It must come back in from the start.'],
     ['Bearing off', 'Once all your checkers are home, move them off the board. A gammon (win before they bear off any) counts double.'],
   ];
-  openSheet(`<h2>How to play</h2><p class="sub">Five rules, a lifetime of tactics.</p><ul class="how">${steps.map((s, i) => `<li><span class="n">${i + 1}</span><div><b>${s[0]}</b><p>${s[1]}</p></div></li>`).join('')}</ul>
-    <div class="row"><button class="btn primary center small" data-close><b>Got it</b></button></div>`, { onClose: onDone });
+  const sh = openSheet(`<h2>How to play</h2><p class="sub">Five rules, a lifetime of tactics.</p><ul class="how">${steps.map((s, i) => `<li><span class="n">${i + 1}</span><div><b>${s[0]}</b><p>${s[1]}</p></div></li>`).join('')}</ul>
+    <div class="row"><button class="btn primary center small" data-close><b>Got it</b></button>${g.mode === null ? `<button class="btn center small" id="hTut"><b>Play the tutorial</b></button>` : ''}</div>`, { onClose: onDone });
+  const t = sh.querySelector<HTMLButtonElement>('#hTut');
+  if (t) t.onclick = () => {
+    audio.click();
+    closeSheet();
+    g.startLesson();
+  };
+}
+
+// ------------------------------------------------------------------ Nach dem Tutorial
+/** Wahl nach dem Tutorial (oder nach Skip): online, weiter gegen Pip, Freund einladen, Menü */
+export function lessonChoice(g: Game, done: boolean, coins: number) {
+  const reward = coins ? `<div class="reward-line" id="lcLine"><span class="coin-ico"></span>+${coins}</div>` : '';
+  $('topbar').classList.remove('hidden');
+  document.body.classList.add('show-coins');
+  const sh = openSheet(`<div class="result lesson-choice"><img class="face" src="${g.avatars.penguin}" alt="" style="background:${LADDER[0].bg}">
+    <p class="big win">${done ? "You're ready!" : 'Ready to play?'}</p>
+    <p class="sub">${done ? 'You know the basics. Where do you want to play?' : 'Pick a table. The tutorial is under How to play.'}</p>${reward}
+    <div class="menu-btns">
+      <button class="btn primary big center" id="lcOnline"><b>Play online</b><small>Real players · ranked</small></button>
+      <button class="btn center" id="lcAi"><b>${done ? 'Keep playing vs Pip' : 'Play vs Pip'}</b><small>A full game against the computer</small></button>
+      <div class="menu-pair">
+        <button class="btn center" id="lcFriend"><b>Invite a friend</b></button>
+        <button class="btn center" id="lcMenu"><b>Menu</b></button>
+      </div>
+    </div></div>`, { closable: false });
+  if (coins) {
+    const rc = sh.querySelector<HTMLElement>('#lcLine')!.getBoundingClientRect();
+    setTimeout(() => g.addCoins(coins, { x: rc.left + rc.width / 2, y: rc.top + rc.height / 2 }), 350);
+  }
+  const go = (id: string, step: string, fn: () => void) => {
+    sh.querySelector<HTMLButtonElement>(id)!.onclick = () => {
+      audio.click();
+      g.funnel.hit(step);
+      fn();
+    };
+  };
+  go('#lcOnline', 'c_on', () => {
+    g.enterMenu();
+    g.playOnline();
+  });
+  go('#lcAi', 'c_ai', () => g.startAi(0));
+  go('#lcFriend', 'c_fr', () => {
+    g.enterMenu();
+    friend(g);
+  });
+  go('#lcMenu', 'c_menu', () => g.enterMenu());
 }
 
 // ------------------------------------------------------------------ Pause

@@ -17,6 +17,7 @@ import { Socket, ident, createRoom, type Msg } from './net.ts';
 import { $, openSheet, closeSheet, sheetOpen, toast, coach, bubble, flyCoins } from './ui/ui.ts';
 import { fillIcons, ICONS } from './ui/icons.ts';
 import * as screens from './ui/screens.ts';
+import { LESSON, LESSON_STEPS } from './lesson.ts';
 
 export type Mode = 'ai' | 'local' | 'online';
 type Phase = 'idle' | 'opening' | 'roll' | 'waitdice' | 'move' | 'anim' | 'confirm' | 'opp' | 'over';
@@ -49,6 +50,8 @@ const DAILY = [50, 75, 100, 125, 150, 200, 300];
 export const TODAY_GOAL = 3;
 const AD_GAP = 180_000;
 const EMOTES = ['Hi!', 'Nice move', 'Lucky!', 'Oops', 'Good game', 'Thanks'];
+/** Belohnung fürs erste Durchspielen des Tutorials */
+export const LESSON_COINS = 50;
 
 // Tipps (Bits in save.tips)
 const TIP = { roll: 1, pick: 2, target: 4, hit: 8, bar: 16, bearoff: 32, undo: 64, blot: 128 };
@@ -68,6 +71,8 @@ export class Game {
   turn: Turn | null = null;
   phase: Phase = 'idle';
   private gid = 0;
+  /** laufendes Tutorial: Index des Zugs, und ob es beim Ende Münzen gibt */
+  private lesson: { i: number; pay: boolean } | null = null;
   seats: [SeatInfo, SeatInfo] = [
     { name: 'You', avatar: 'guest', bg: '#2f7fd1', sub: '' },
     { name: 'Pip', avatar: 'penguin', bg: '#3b6ea8', sub: '' },
@@ -195,6 +200,7 @@ export class Game {
     $('undoBtn').onclick = () => this.undo();
     $('doneBtn').onclick = () => this.commit();
     $('pauseBtn').onclick = () => this.ui(() => screens.pause(this));
+    $('lessonSkip').onclick = () => this.skipLesson();
     $('soundBtn').onclick = () => this.toggleSound();
     $('emoteBtn').onclick = () => {
       audio.click();
@@ -342,8 +348,16 @@ export class Game {
   }
 
   // ------------------------------------------------------------------ Ziehen
+  /** Pflichtzug des Tutorials, solange einer offen ist */
+  private lessonGuide(): Move | null {
+    if (!this.lesson || !this.turn) return null;
+    return LESSON[this.lesson.i].guide[this.turn.used.length] ?? null;
+  }
+
   private sources(): number[] {
     if (!this.turn) return [];
+    const g = this.lessonGuide();
+    if (g) return [g.from];
     const s = new Set<number>();
     for (const m of this.turn.options()) s.add(m.from);
     return [...s];
@@ -351,6 +365,8 @@ export class Game {
 
   /** alle Ziele eines Steins, auch über mehrere Würfel (Kette) */
   private computeTargets(from: number) {
+    const g = this.lessonGuide();
+    if (g) return new Map<number, Move[]>(g.from === from ? [[g.to === OFF ? LOC_OFF : g.to, [g]]] : []);
     const res = new Map<number, { chain: Move[]; hitsOnWay: number }>();
     const walk = (t: Turn, at: number, chain: Move[], hitsOnWay: number) => {
       for (const m of t.options()) {
@@ -375,6 +391,8 @@ export class Game {
   /** zweites Tippen auf denselben Stein: mit dem höchsten Würfel ziehen */
   private quickTarget(from: number): number | null {
     if (!this.turn) return null;
+    const g = this.lessonGuide();
+    if (g) return g.from === from ? (g.to === OFF ? LOC_OFF : g.to) : null;
     let best: Move | null = null;
     for (const m of this.turn.options()) if (m.from === from && (!best || m.die > best.die)) best = m;
     if (!best) return null;
@@ -547,17 +565,22 @@ export class Game {
   }
 
   private tipWanted(bit: number) {
-    return !(this.save.tips & bit) && this.mode !== 'online';
+    return !this.lesson && !(this.save.tips & bit) && this.mode !== 'online';
   }
 
   private setTip(bit: number) {
-    if (this.save.tips & bit) return;
+    if (this.lesson || this.save.tips & bit) return;
     this.save.tips |= bit;
     this.persist();
   }
 
   private coachForMove() {
     if (!this.turn || this.phase !== 'move' || !this.isHuman(this.side) || this.mode === 'online') return coach(null);
+    if (this.lesson) {
+      const L = LESSON[this.lesson.i];
+      const k = this.turn.used.length;
+      return coach(k < L.guide.length ? L.guideText[k] : L.freeText);
+    }
     const me = this.turn.pos.b[this.side];
     if (me[BAR] > 0 && this.tipWanted(TIP.bar)) {
       this.setTip(TIP.bar);
@@ -585,6 +608,7 @@ export class Game {
   // ------------------------------------------------------------------ Menü
   enterMenu() {
     this.gid++;
+    this.lessonOff();
     this.leaveOnline();
     this.mode = null;
     this.phase = 'idle';
@@ -644,6 +668,125 @@ export class Game {
     document.body.classList.add('ingame');
     this.stage.setView('game');
     this.setTimer(null, 0);
+  }
+
+  // ------------------------------------------------------------------ Tutorial
+  /** kurzes Tutorial gegen Pip: vier Züge mit festen Würfeln, fünf Schritte im Banner */
+  startLesson() {
+    this.leaveOnline();
+    const c = LADDER[0];
+    this.mode = 'ai';
+    this.char = c;
+    this.seats = [
+      { name: this.save.name || 'You', avatar: 'guest', bg: '#2f7fd1', sub: `${this.save.wins} wins` },
+      { name: c.name, avatar: c.animal, bg: c.bg, sub: c.title },
+    ];
+    this.lesson = { i: 0, pay: !this.save.lessonDone };
+    this.funnel.hit('tuts');
+    this.funnel.hit('play');
+    this.enterGameView();
+    this.setSeats();
+    $('pauseBtn').classList.add('hidden');
+    $('lesson').classList.remove('hidden');
+    platform.gameplayStart();
+    this.lessonTurn(0);
+    setTimeout(() => this.lesson && bubble('bubbleOpp', pick(c.lines.hello)), 900);
+  }
+
+  private lessonBanner(step: number, title: string) {
+    $('lessonStep').textContent = `Tutorial · Step ${step} of ${LESSON_STEPS}`;
+    $('lessonTitle').textContent = title;
+    $('lessonDots').querySelectorAll('i').forEach((d, k) => d.classList.toggle('on', k < step));
+  }
+
+  private lessonTurn(i: number) {
+    if (!this.lesson) return;
+    const L = LESSON[i];
+    this.gid++;
+    this.lesson.i = i;
+    clearTimeout(this.confirmT);
+    this.pos = L.pos();
+    this.turn = null;
+    this.sel = null;
+    this.targets = new Map();
+    this.board.sync(this.pos);
+    this.board.clearMarks();
+    this.dice.hide();
+    this.hideButtons();
+    this.side = 0;
+    this.setActive(0);
+    this.updateCards();
+    this.lessonBanner(L.step[0], L.title[0]);
+    this.phase = 'roll';
+    $('rollBtn').classList.remove('hidden');
+    coach(L.rollText);
+  }
+
+  private async lessonTurnDone() {
+    if (!this.lesson) return;
+    const gid = this.gid;
+    const i = this.lesson.i;
+    this.phase = 'anim';
+    this.setActive(null);
+    coach(LESSON[i].doneText);
+    if (i === LESSON.length - 1) {
+      this.lessonFinish();
+      return;
+    }
+    audio.pop();
+    await wait(2200);
+    if (gid !== this.gid || !this.lesson) return;
+    this.lessonTurn(i + 1);
+  }
+
+  private async lessonFinish() {
+    const gid = this.gid;
+    const pay = this.lesson?.pay ?? false;
+    this.funnel.hit('tutd');
+    this.save.lessonDone = true;
+    this.save.tips |= TIP.roll | TIP.pick | TIP.target | TIP.hit | TIP.bar | TIP.bearoff;
+    this.persist();
+    platform.happytime();
+    audio.win();
+    toast('Tutorial complete!', 1800);
+    if (this.char) bubble('bubbleOpp', pick(this.char.lines.lose), 2600);
+    await wait(2000);
+    if (gid !== this.gid) return;
+    this.lessonEnd();
+    screens.lessonChoice(this, true, pay ? LESSON_COINS : 0);
+  }
+
+  /** Skip im Banner: Tutorial beenden, Auswahl ohne Münzen */
+  skipLesson() {
+    if (!this.lesson) return;
+    audio.unlock();
+    audio.click();
+    this.funnel.hit('tutx');
+    this.save.lessonDone = true;
+    this.lessonEnd();
+    screens.lessonChoice(this, false, 0);
+  }
+
+  private lessonOff() {
+    this.lesson = null;
+    $('lesson').classList.add('hidden');
+    $('pauseBtn').classList.remove('hidden');
+  }
+
+  private lessonEnd() {
+    this.gid++;
+    this.lessonOff();
+    clearTimeout(this.confirmT);
+    coach(null);
+    this.turn = null;
+    this.phase = 'idle';
+    this.sel = null;
+    this.targets = new Map();
+    this.board.clearMarks();
+    this.hideButtons();
+    this.setActive(null);
+    platform.gameplayStop();
+    this.persist();
   }
 
   // ------------------------------------------------------------------ Gegen Computer / lokal
@@ -767,6 +910,10 @@ export class Game {
     this.board.clearMarks();
     this.hideButtons();
     this.updateCards();
+    if (this.lesson) {
+      this.lessonTurnDone();
+      return;
+    }
     const w = winner(this.pos);
     if (w !== null) {
       this.localOver(w, winValue(this.pos, w));
@@ -821,9 +968,11 @@ export class Game {
       return;
     }
     const gid = this.gid;
-    const a = roll1(), b = roll1();
+    const L = this.lesson ? LESSON[this.lesson.i] : null;
+    const [a, b] = L ? L.dice : [roll1(), roll1()];
     await this.showRoll(this.side, a, b);
     if (gid !== this.gid) return;
+    if (L) this.lessonBanner(L.step[1], L.title[1]);
     this.startTurn(this.side, a, b);
   }
 
@@ -1412,10 +1561,10 @@ export class Game {
       this.createFriendRoom();
       return;
     }
-    if (!this.save.tutDone && this.save.games === 0) {
-      // ganz neu: sofort ein erstes Spiel gegen Pip, mit Hinweisen
+    if (!this.save.tutDone && this.save.games === 0 && !this.save.lessonDone) {
+      // ganz neu: sofort das kurze Tutorial gegen Pip, danach die Wahl (online, weiter gegen Pip, Freund, Menü)
       this.stage.setView('menu', true);
-      this.startAi(0);
+      this.startLesson();
       const unlock = () => {
         audio.unlock();
         window.removeEventListener('pointerdown', unlock);

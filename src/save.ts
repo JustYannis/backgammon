@@ -19,6 +19,8 @@ export interface SaveData {
   tips: number;
   /** erstes Spiel beendet */
   tutDone: boolean;
+  /** Tutorial durchgespielt oder übersprungen */
+  lessonDone: boolean;
   sound: boolean;
   /** Tagesbonus: letzter Tag, Serie */
   day: string;
@@ -56,6 +58,7 @@ function defaults(): SaveData {
     onWins: 0,
     tips: 0,
     tutDone: false,
+    lessonDone: false,
     sound: true,
     day: '',
     streak: 0,
@@ -88,6 +91,7 @@ function parse(raw: string | null): SaveData | null {
     s.onWins = num(d.onWins, 0);
     s.tips = num(d.tips, 0);
     s.tutDone = !!d.tutDone;
+    s.lessonDone = !!d.lessonDone;
     s.sound = d.sound !== false;
     s.day = typeof d.day === 'string' ? d.day : '';
     s.streak = num(d.streak, 0, 9999);
