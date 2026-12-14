@@ -11,7 +11,7 @@ Alles liegt im Deploy-Ordner `backgammon-lodge/`:
 | `preview-landscape-1920x1080.mp4` | Vorschau-Video quer, ohne Ton |
 | `preview-portrait-1080x1620.mp4` | Vorschau-Video hoch, ohne Ton |
 | `TEXTE-store-text.md` | Englische Texte fürs Formular (Beschreibung, Steuerung, Tags) |
-| `UPDATE-NOTES.md` | Was in Version 1.1 neu ist (englischer Text zum Einfügen) |
+| `UPDATE-NOTES.md` | Was in Version 2.0 neu ist (englischer Text zum Einfügen) |
 
 Die Cover sind aus der echten Spielszene gerendert (eigenes 3D-Brett, eigene Figuren). Kein fremdes Logo, keine fremden Bilder.
 
@@ -21,7 +21,7 @@ Die Cover sind aus der echten Spielszene gerendert (eigenes 3D-Brett, eigene Fig
 2. **Build hochladen:** Typ **HTML5** wählen und `backgammon-lodge-crazygames.zip` hochladen.
 3. **Im Preview-Tool testen:**
    - Erster Start: Ein kurzes Tutorial gegen Pip (5 Schritte, oben **Skip**). Danach ein Fenster mit der Wahl: online, weiter gegen Pip, Freund einladen oder Menü. Beim nächsten Start kommt direkt das Menü.
-   - **Play online** antippen: Ohne zweiten Spieler setzt sich nach etwa 18 Sekunden ein Bot an den Tisch (mit „BOT“ markiert).
+   - **Play online** antippen: Ohne zweiten Spieler setzt sich nach etwa 10 Sekunden ein Bot an den Tisch (mit „BOT“ markiert).
    - **Friend**: Es erscheint ein Code und der CrazyGames-Einladungsknopf. Mit einem zweiten Browser-Fenster beitreten.
    - Der Knopf **Watch an ad: double coins** erscheint nur, wenn CrazyGames gerade Werbung erlaubt. Im Basic Launch ist er deshalb unsichtbar. Das ist so gewollt.
 4. **Formular ausfüllen** (Texte aus `TEXTE-store-text.md`):

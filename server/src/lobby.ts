@@ -3,7 +3,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { type Env, type Who, randId, botFor, HOUR_MS } from './shared.ts';
 
-const BOT_AFTER_MS = 18_000;
+const BOT_AFTER_MS = 10_000;
 const TICK_MS = 2_000;
 
 interface Att {

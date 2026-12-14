@@ -5,10 +5,13 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Side } from '../core/rules.ts';
 import type { DiceTheme } from './themes.ts';
 import { INK } from './board.ts';
+import { pipTexture } from './textures.ts';
+
+const PIP_TEX = pipTexture();
 
 const S = 0.62;
 // Tinten-Kontur (Rückseiten-Hülle, etwas größer als der Würfel)
-const HULL = new RoundedBoxGeometry(S + 0.06, S + 0.06, S + 0.06, 2, 0.13);
+const HULL = new RoundedBoxGeometry(S + 0.035, S + 0.035, S + 0.035, 4, 0.1);
 const UPV = new THREE.Vector3(0, 1, 0);
 // Augenzahl -> Seite (lokale Normale)
 const FACE: Record<number, THREE.Vector3> = {
@@ -35,10 +38,12 @@ function pipGeometry(): THREE.BufferGeometry {
     const u = Math.abs(n.y) > 0.5 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
     const w = new THREE.Vector3().crossVectors(n, u);
     for (const [a, b] of PIPS[v]) {
-      const g = new THREE.CircleGeometry(v === 1 ? 0.085 : 0.058, 10);
+      // Auge als Fläche mit Mulden-Textur (Schatten/Licht täuschen die Vertiefung vor)
+      const pr = v === 1 ? 0.082 : 0.058;
+      const g = new THREE.CircleGeometry(pr, 20);
       const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
       g.applyQuaternion(q);
-      const p = n.clone().multiplyScalar(S / 2 + 0.003).addScaledVector(u, a * 0.165).addScaledVector(w, b * 0.165);
+      const p = n.clone().multiplyScalar(S / 2 + 0.002).addScaledVector(u, a * 0.158).addScaledVector(w, b * 0.158);
       g.translate(p.x, p.y, p.z);
       parts.push(g);
     }
@@ -61,15 +66,15 @@ class Die {
   obj = new THREE.Group();
   body: THREE.Mesh;
   pips: THREE.Mesh;
-  mat: THREE.MeshStandardMaterial;
+  mat: THREE.MeshPhysicalMaterial;
   pipMat: THREE.MeshStandardMaterial;
   roll: Roll | null = null;
   used = 0;
   usedGoal = 0;
   baseColor = new THREE.Color();
   constructor(geo: THREE.BufferGeometry, pipGeo: THREE.BufferGeometry) {
-    this.mat = new THREE.MeshStandardMaterial({ roughness: 0.35, flatShading: true });
-    this.pipMat = new THREE.MeshStandardMaterial({ roughness: 0.6 });
+    this.mat = new THREE.MeshPhysicalMaterial({ roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08 });
+    this.pipMat = new THREE.MeshStandardMaterial({ roughness: 0.6, map: PIP_TEX });
     this.body = new THREE.Mesh(geo, this.mat);
     this.body.castShadow = true;
     this.pips = new THREE.Mesh(pipGeo, this.pipMat);
@@ -84,7 +89,7 @@ export class Dice {
   onBounce: (() => void) | null = null;
 
   constructor() {
-    const geo = new RoundedBoxGeometry(S, S, S, 2, 0.1);
+    const geo = new RoundedBoxGeometry(S, S, S, 5, 0.075);
     const pg = pipGeometry();
     this.dice = [new Die(geo, pg), new Die(geo, pg)];
     for (const d of this.dice) this.group.add(d.obj);
