@@ -318,7 +318,7 @@ export function floorSet(seed = 21, nails = true): TexSet {
       g.clip();
       g.translate(b * bw + bw, y);
       g.rotate(Math.PI / 2);
-      g.drawImage(wood, -r() * 200, 0, 512 + 400, bw);
+      for (let o = -r() * 200; o < len; o += 900) g.drawImage(wood, o, 0, 912, bw);
       g.restore();
       g.fillStyle = `rgba(${l > 1 ? '255,255,255' : '0,0,0'},${Math.abs(1 - l) * 0.6})`;
       g.fillRect(b * bw, y, bw, len);

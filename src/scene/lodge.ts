@@ -695,16 +695,16 @@ export function buildLodge(s: THREE.Scene, mobile: boolean): Lodge {
   for (const t of [tMap, tNor]) {
     t.center.set(0.5, 0.5);
     t.rotation = Math.PI / 2;
-    t.repeat.set(0.88, 1.25);
+    t.repeat.set(1.25, 1.7);
   }
   const tableMat = new THREE.MeshStandardMaterial({ color: 0xa8774f, map: tMap, normalMap: tNor, normalScale: new THREE.Vector2(0.25, 0.25), roughness: 0.4 });
-  const top = box(31, 1.4, 22, 0, TABLE_Y - 0.7, 0, tableMat, 0.45);
+  const top = box(44, 1.4, 30, 0, TABLE_Y - 0.7, 0, tableMat, 0.45);
   top.castShadow = false;
   const apronMat = darkWood([1, 0.2], 0x6e4428, 0.55);
-  box(27, 2.2, 0.9, 0, TABLE_Y - 2.4, -9.4, apronMat, 0.2);
-  box(27, 2.2, 0.9, 0, TABLE_Y - 2.4, 9.4, apronMat, 0.2);
-  box(0.9, 2.2, 18, -13, TABLE_Y - 2.4, 0, apronMat, 0.2);
-  box(0.9, 2.2, 18, 13, TABLE_Y - 2.4, 0, apronMat, 0.2);
+  box(39, 2.2, 0.9, 0, TABLE_Y - 2.4, -13.2, apronMat, 0.2);
+  box(39, 2.2, 0.9, 0, TABLE_Y - 2.4, 13.2, apronMat, 0.2);
+  box(0.9, 2.2, 26, -19, TABLE_Y - 2.4, 0, apronMat, 0.2);
+  box(0.9, 2.2, 26, 19, TABLE_Y - 2.4, 0, apronMat, 0.2);
   // gedrechselte Beine
   const prof: THREE.Vector2[] = [];
   const LH = 22;
@@ -714,13 +714,13 @@ export function buildLodge(s: THREE.Scene, mobile: boolean): Lodge {
     prof.push(new THREE.Vector2(legR(t), t * LH));
   }
   const legGeo = new THREE.LatheGeometry(prof, mobile ? 12 : 20);
-  for (const x of [-12.6, 12.6]) for (const z of [-8.6, 8.6]) {
+  for (const x of [-18.6, 18.6]) for (const z of [-12.6, 12.6]) {
     const l = new THREE.Mesh(legGeo, apronMat);
     l.position.set(x, FLOOR_Y, z);
     l.castShadow = true;
     s.add(l);
   }
-  contact(0, 0, 40, 30, FLOOR_Y + 0.4, 0.8);
+  contact(0, 0, 54, 40, FLOOR_Y + 0.4, 0.8);
 
   // ------------------------------------------------ Deko auf dem Tisch (nur im Menü)
   // Tasse mit Kakao und Dampf
